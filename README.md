@@ -57,6 +57,36 @@ pnpm dev  # or npm run dev / yarn dev
 
 Open [http://localhost:3000](http://localhost:3000)
 
+## Conversion API (URL → Builder JSON)
+
+Two endpoints are available when the dev server is running:
+
+- POST `/api/convert` with body `{ "url": "https://example.com" }` → `202` and `{ jobId, statusUrl }`.
+- GET `/api/jobs/{jobId}` → `{ status: 'pending' | 'done' | 'error', artifacts? }`.
+
+Environment knobs (optional):
+
+- `CONVERT_NAV_TIMEOUT_MS` (default 10000)
+- `CONVERT_MAX_LAYERS` (default 4000)
+- `CONVERT_MAX_JSON_KB` (default 1500)
+- `USER_AGENT` (default set to OpenLovableBot)
+
+Puppeteer note: if Chromium isn’t downloaded on install, run:
+
+```bash
+pnpm approve-builds   # select "puppeteer" to allow its postinstall
+# or
+npx puppeteer browsers install chromium
+```
+
+Quick smoke:
+
+```bash
+curl -s -X POST http://localhost:3000/api/convert \
+  -H 'Content-Type: application/json' \
+  -d '{"url":"https://example.com"}'
+```
+
 ## License
 
 MIT

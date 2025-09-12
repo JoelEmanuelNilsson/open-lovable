@@ -1,0 +1,499 @@
+Below is a repo‑grounded, minimal plan to implement: URL → headless render → DOM capture → Builder content JSON → async LLM refinement → artifacts retrievable by polling. I verified file layout, routing style, and available conversion utilities directly in the two forks (and upstreams where needed) and cite the exact paths I inspected.
+
+What I verified in code (forks/upstream)
+
+Open‑Lovable (App Router, API shape, env, tests)
+
+The repo uses Next.js App Router (top‑level app/ present) and runs with standard Next commands (pnpm dev / npm run dev) per README. This confirms Route Handlers live under app/api/**/route.ts. 
+GitHub
+
+Required envs show Firecrawl + LLM providers (we’ll add our own for LLM refinement). See .env.example. 
+GitHub
+
+Issues reference existing App Router endpoints like app/api/scrape-screenshot/route.ts (useful to mirror conventions, logging, and error handling). 
+GitHub
+
+A test/ directory is present in forks (we’ll add our integration/E2E near it for consistency). 
+GitHub
+
+BuilderIO / figma‑html (DOM→structured layers path & API surface)
+
+The library has a DOM→layer extraction package @builder.io/html-to-figma with a browser build exported as ./dist/browser.js (via package.json exports). We will inject that UMD into the page and call its global API. 
+GitHub
+
+There is a top‑level entry lib/html-to-figma/index.ts (source entry point of the DOM converter). 
+GitHub
+
+The converter’s output “layer nodes” are typed (Text, Frame, Rectangle, Svg). See lib/html-to-figma/types/nodes.ts. 
+GitHub
+
+Helpers show how computed style & geometry get captured; we’ll map those to Builder JSON styles:
+
+Text: helpers/text.ts builds text nodes from DOM ranges, collects color, font, letterSpacing, lineHeight, alignment, absolute rect. 
+GitHub
+
+Geometry: helpers/dimensions.ts wraps getBoundingClientRect with inline‑layout fixes for correct bounds. 
+GitHub
+
+SVG: helpers/svg.ts shows how SVG layers capture outerHTML + box. 
+GitHub
+
+The Chrome extension calls the capture routine (UI label “Capture page”) and issues mention the htmlToFigma function by name, confirming it’s the callable we’ll use in the page context. 
+GitHub
++1
+
+Builder React SDK (<BuilderComponent />)
+
+To render Builder JSON (for dev smoke only), use <BuilderComponent model="page" content={content} />. See official React SDK README and examples. 
+GitHub
++2
+GitHub
++2
+
+Licenses
+
+Open‑Lovable: MIT (top‑level LICENSE). 
+GitHub
+
+figma‑html: MIT (package.json license: "MIT"). 
+GitHub
+
+Product slice (PRD—concise)
+
+Goal
+Return Builder content JSON for any public URL, then automatically run an async LLM pass to improve visual parity (style/grouping normalization), exposing results via a polling endpoint. No human preview in this version.
+
+Primary user flow
+POST /api/convert { url } → 202 { jobId, statusUrl } → client polls GET /api/jobs/{jobId} until { status: "done", artifacts: { builderJson, (optional) screenshot } }.
+
+Non‑goals (now)
+
+No human‑facing preview route (rendering is internal/dev only).
+
+No persistent storage; jobs live in memory.
+
+No site-wide crawling; single URL only.
+
+Functional requirements
+
+Launch a headless browser, wait for network idle, inject @builder.io/html-to-figma browser bundle, call htmlToFigma('body', …) in page context, map layers → Builder JSON. 
+GitHub
++4
+GitHub
++4
+GitHub
++4
+
+Enforce timeouts/size caps (nav timeout, max DOM nodes/layers, max output bytes).
+
+LLM refinement runs automatically asynchronously after initial JSON is produced.
+
+Idempotency: on POST /api/convert, honor Idempotency-Key to dedupe.
+
+Logging: log start/end/error per job.
+
+Acceptance criteria
+
+POST /api/convert returns 202 within ~1‑2s for valid URLs.
+
+Polling returns done + builderJson for at least 2 public URLs (see smoke list).
+
+builderJson.data.blocks.length > 0 and includes known page text (e.g. “Example Domain”).
+
+LLM step preserves schema, never removes/creates content—only style/block tweaks.
+
+All code compiles and one integration test + one smoke E2E pass.
+
+Risks & mitigations (short)
+
+Puppeteer weight / CI flakiness → run with --no-sandbox, cap timeout, and make screenshot optional.
+
+html‑to‑figma bundle availability → pin @builder.io/html-to-figma and require.resolve('…/dist/browser.js'); if needed, add fallback vendor step. 
+GitHub
+
+Large/JS‑heavy pages → 10s nav timeout, abort heavy requests, cap max nodes/layers.
+
+Robots/TOS → only fetch the single user‑provided URL; expose USER_AGENT env and deny auth‑gated pages. (See limits section.)
+
+Minimal architecture (decisions & justification)
+
+Work inside your Open‑Lovable fork – it already uses Next App Router (Route Handlers under app/api/**/route.ts) and has env/test scaffolding. We simply add two route handlers + a small lib/convert/** area. 
+GitHub
++1
+
+Endpoints (App Router):
+
+POST /api/convert — create a job (return 202).
+
+GET /api/jobs/[jobId] — poll job status/artifacts.
+(We mirror Open‑Lovable route conventions under app/api/.... 
+GitHub
+)
+
+Headless render: Puppeteer (simplest “first success”; auto‑downloads Chromium). Navigate with waitUntil: 'networkidle2', 10s timeout, 1280×800 viewport.
+
+DOM→layers: inject @builder.io/html-to-figma/dist/browser.js and call global htmlToFigma('body') in page context. The generated LayerNodes include geometry + computed styles per helpers, which we map to Builder blocks. 
+GitHub
++3
+GitHub
++3
+GitHub
++3
+
+Layers→Builder JSON mapping: minimal, loss‑avoiding:
+
+TEXT → Builder Text block (options.text from characters; styles from font/lineHeight/color). 
+GitHub
+
+RECTANGLE/FRAME → Builder Box block (absolute styles from rect + background/fills). 
+GitHub
+
+SVG → Box with inner SVG via Embed/custom block (preserve outerHTML). 
+GitHub
+
+Async LLM pass: Immediately after conversion finishes (same job), run LLM to normalize grouping/styles and align 1:1 visually—no content changes. Output is valid Builder JSON only. (Pattern mirrors Open‑Lovable scraping → AI stage.) 
+GitHub
+
+Storage: in‑memory Map<jobId, {status, artifacts}> (prototype scope). (We keep it simple first; persistence can be added later.)
+
+Setup & “first success” (fresh machine)
+
+Work in your Open‑Lovable fork (keeps Next app, App Router, test setup). 
+GitHub
+
+Clone & branch
+
+git clone https://github.com/<you>/open-lovable.git
+cd open-lovable
+git checkout -b feat/url-to-builder-json
+
+
+Install deps
+
+# prefer pnpm if the repo uses it; npm also works per README
+pnpm install
+
+# add runtime deps
+pnpm add puppeteer @builder.io/react @builder.io/sdk @builder.io/html-to-figma
+
+# (optional) if npm registry has older html-to-figma lacking dist,
+# pin to a commit or add a vendor fallback per Risks section
+
+
+(README shows pnpm dev supported; we’ll keep pnpm. 
+GitHub
+)
+
+Env
+Create .env.local (add to existing). Keep your LLM provider keys (e.g., OPENAI_API_KEY), and add:
+
+# Timeouts & caps (tune as needed)
+CONVERT_NAV_TIMEOUT_MS=10000
+CONVERT_MAX_LAYERS=4000
+CONVERT_MAX_JSON_KB=1500
+USER_AGENT="OpenLovableBot/1.0 (+https://github.com/<you>/open-lovable)"
+
+
+(.env template exists already for other keys. 
+GitHub
+)
+
+Dev run
+
+pnpm dev
+# open http://localhost:3000 (per README) :contentReference[oaicite:26]{index=26}
+
+Files to add/modify (precise paths)
+
+All paths below are inside your Open‑Lovable fork.
+
+API
+
+app/api/convert/route.ts — POST handler: validates URL + idempotency, enqueues background job, returns 202. (Imports: startConversionJob from lib/convert/jobStore, validateUrl.)
+
+app/api/jobs/[id]/route.ts — GET handler: returns {status, artifacts|error} from jobStore.
+
+Lib (converter & jobs)
+
+lib/convert/browser.ts — Puppeteer wrapper (renderAndCapture(url)), injects @builder.io/html-to-figma/dist/browser.js, evals htmlToFigma('body'), returns { layers, (optional) screenshot }. (Imports: require.resolve('@builder.io/html-to-figma/dist/browser.js'), Puppeteer.) 
+GitHub
+
+lib/convert/mapToBuilder.ts — layers→Builder JSON (text/box/svg as described) using layer fields from figma‑html helpers/types. 
+GitHub
++3
+GitHub
++3
+GitHub
++3
+
+lib/convert/converter.ts — Orchestrates browser.render → mapToBuilder and enforces caps (max layers, max bytes).
+
+lib/convert/llm.ts — Async LLM refinement (refineBuilderJson(url, builderJson)), constrained prompt, returns JSON (or pass‑through on failure).
+
+lib/convert/jobStore.ts — In‑memory jobs { status: 'pending'|'done'|'error', artifacts }, idempotency key index.
+
+lib/convert/utils.ts — validateUrl, hashIdempotencyKey, constants reading from env.
+
+Tests
+
+test/integration/convert.api.test.ts — Calls POST /api/convert with https://example.com, polls /api/jobs/{id}, asserts non‑empty data.blocks and presence of “Example Domain”.
+
+test/e2e/convert.smoke.test.ts — Same as above + (optionally) sanity check output shape across 2–3 URLs.
+
+(No preview route) — Per scope: no human‑facing preview.
+
+HTTP contracts (final)
+
+POST /api/convert
+
+Headers:
+
+Idempotency-Key (optional but recommended) — client‑generated UUID or URL hash.
+
+Body (JSON):
+
+{ "url": "https://example.com" }
+
+
+Responses:
+
+202 Accepted:
+
+{ "jobId": "uuid", "statusUrl": "/api/jobs/uuid" }
+
+
+(Also set Location: /api/jobs/uuid.)
+
+400 invalid URL; 413 if size limits exceeded (early checks); 500 for internal errors.
+
+GET /api/jobs/{jobId}
+
+Response (JSON):
+
+{ "status": "pending" }
+
+
+or
+
+{
+  "status": "done",
+  "artifacts": {
+    "builderJson": { "model": "page", "data": { "blocks": [/*…*/] } },
+    "screenshotPngBase64": "data:image/png;base64,..."  // optional, small
+  }
+}
+
+
+or
+
+{ "status": "error", "error": "string" }
+
+
+Limits & timeouts (set in lib/convert/utils.ts)
+
+CONVERT_NAV_TIMEOUT_MS default 10_000.
+
+CONVERT_MAX_LAYERS default 4000.
+
+CONVERT_MAX_JSON_KB default 1500.
+
+Drop or truncate artifacts if limits are exceeded (return 413 for obviously huge pages).
+
+LLM pass (where/how)
+
+When: immediately after initial JSON mapping (within the same job, async).
+
+Input: { url, builderJson } (optionally attach small, down‑scaled screenshot for visual hints).
+
+Prompt (shape):
+
+System: “You transform Builder.io content JSON to improve visual parity—only adjust styles/grouping, never add/remove content. Output valid JSON only.”
+
+User: includes url, and builderJson in a fenced code block.
+
+Constraints: preserve all text verbatim; adjust only responsiveStyles, container grouping, spacing; keep schema model: "page" and data.blocks[*] shape.
+
+Output: JSON (validated). On parse failure, fallback to original JSON.
+
+Patch‑diff sketches (compilable stubs; Codex can fill details)
+
+1) app/api/convert/route.ts
+
++++ app/api/convert/route.ts
++import { NextResponse } from "next/server";
++import { startJobForUrl } from "@/lib/convert/jobStore";
++import { validateUrl, idempotencyKeyFrom } from "@/lib/convert/utils";
++
++export const POST = async (req: Request) => {
++  const { url } = await req.json().catch(() => ({}));
++  const valid = validateUrl(url);
++  if (!valid) {
++    return NextResponse.json({ error: "Invalid URL" }, { status: 400 });
++  }
++  const key = idempotencyKeyFrom(req.headers.get("Idempotency-Key"), valid);
++  const jobId = await startJobForUrl(valid, key);
++  return new NextResponse(
++    JSON.stringify({ jobId, statusUrl: `/api/jobs/${jobId}` }),
++    { status: 202, headers: { "Content-Type": "application/json", "Location": `/api/jobs/${jobId}` } }
++  );
++};
+
+
+2) app/api/jobs/[id]/route.ts
+
++++ app/api/jobs/[id]/route.ts
++import { NextResponse } from "next/server";
++import { getJob } from "@/lib/convert/jobStore";
++
++export const GET = async (_req: Request, { params }: { params: { id: string } }) => {
++  const job = getJob(params.id);
++  if (!job) return NextResponse.json({ error: "Job not found" }, { status: 404 });
++  if (job.status === "pending") return NextResponse.json({ status: "pending" });
++  if (job.status === "error") return NextResponse.json({ status: "error", error: job.error });
++  return NextResponse.json({ status: "done", artifacts: job.artifacts });
++};
+
+
+3) lib/convert/jobStore.ts
+
++++ lib/convert/jobStore.ts
++import { convertOnce } from "./converter";
++import { refineBuilderJson } from "./llm";
++
++type Job = { status: "pending"|"done"|"error"; artifacts?: any; error?: string; };
++const jobs = new Map<string, Job>();
++const keyToJob = new Map<string, string>(); // idempotency
++
++export async function startJobForUrl(url: string, idemKey: string): Promise<string> {
++  const existing = keyToJob.get(idemKey);
++  if (existing) return existing;
++  const jobId = crypto.randomUUID();
++  keyToJob.set(idemKey, jobId);
++  jobs.set(jobId, { status: "pending" });
++  (async () => {
++    try {
++      const { builderJson, screenshotPngBase64 } = await convertOnce(url);
++      const refined = await refineBuilderJson(url, builderJson).catch(() => builderJson);
++      jobs.set(jobId, { status: "done", artifacts: { builderJson: refined, screenshotPngBase64 } });
++    } catch (e: any) {
++      jobs.set(jobId, { status: "error", error: e?.message || "Conversion failed" });
++    }
++  })();
++  return jobId;
++}
++
++export function getJob(id: string) { return jobs.get(id) || null; }
+
+
+4) lib/convert/browser.ts
+
++++ lib/convert/browser.ts
++import puppeteer from "puppeteer";
++const BUNDLE = require.resolve("@builder.io/html-to-figma/dist/browser.js"); // 
+
+1) `test/integration/convert.api.test.ts`  
+**Asserts:**  
+- POST `/api/convert` with `{ url: "https://example.com" }` → **202** and `jobId`.  
+- Poll `/api/jobs/{jobId}` until `done`.  
+- `artifacts.builderJson.data.blocks.length > 0`.  
+- JSON string includes `/Example Domain/i`.
+
+2) `test/e2e/convert.smoke.test.ts`  
+**Asserts:**  
+- Repeat the above for **two additional URLs**, e.g., `https://www.wikipedia.org` and `https://www.w3.org/` (legal to fetch, static-ish).  
+- Responses stay under size caps; status transitions: pending → done.
+
+**Run commands** (from repo root):  
+```bash
+pnpm test
+# if there isn't a runner pre-wired, add a simple node test harness or use jest/vitest (Codex to detect pkg).
+
+Risks, limits, licensing (set these constants where noted)
+
+Timeouts/Resources: CONVERT_NAV_TIMEOUT_MS, memory spikes for huge pages. Abort when caps exceeded (CONVERT_MAX_LAYERS, CONVERT_MAX_JSON_KB) in lib/convert/converter.ts.
+
+robots/TOS: Single‑page fetch initiated by the user; do not bypass logins/paywalls. Respect site policies; expose USER_AGENT and keep it honest.
+
+Dynamic content: Network idle may still leave lazy content unloaded; acceptable for MVP.
+
+html‑to‑figma availability: If require.resolve('@builder.io/html-to-figma/dist/browser.js') fails, pin version or vendor the bundle (fallback action for Codex). 
+GitHub
+
+Licenses: Open‑Lovable MIT; figma‑html MIT; OK to integrate as above. 
+GitHub
++1
+
+Exact messages to hand Codex (copy/paste)
+
+1) Planning
+
+Create a feature branch feat/url-to-builder-json. We will add two API routes and a small lib/convert/** module. Use Puppeteer to headlessly load a URL, inject @builder.io/html-to-figma/dist/browser.js, call htmlToFigma('body'), map the layers to Builder JSON, and run an async job with polling. No preview route.
+
+2) Show diffs (don’t apply yet)
+
+Generate patch diffs exactly as in the “Patch‑diff sketches” above for these files:
+app/api/convert/route.ts, app/api/jobs/[id]/route.ts,
+lib/convert/{browser.ts,mapToBuilder.ts,converter.ts,llm.ts,jobStore.ts,utils.ts}.
+
+3) Apply diffs
+
+Apply the diffs. Add deps: puppeteer @builder.io/react @builder.io/sdk @builder.io/html-to-figma. Create .env.local with the constants and your existing API keys. Ensure imports use absolute alias @/… as in the repo.
+
+4) Run & debug
+
+pnpm dev
+# In another shell:
+curl -s -X POST http://localhost:3000/api/convert -H 'Content-Type: application/json' -d '{"url":"https://example.com"}'
+# Then poll the returned statusUrl until done; assert blocks > 0.
+
+
+5) Test
+
+Add test/integration/convert.api.test.ts and test/e2e/convert.smoke.test.ts with the assertions listed.
+
+pnpm test
+
+If you need outside facts (optional Deep Research)
+
+If you want to hard‑pin Playwright vs Puppeteer or confirm the exact global symbol exposed by @builder.io/html-to-figma/dist/browser.js in the current NPM version, run Deep Research for:
+
+“What symbol(s) does @builder.io/html-to-figma/dist/browser.js attach on window in the latest NPM build? Is it htmlToFigma?”
+
+“Any documented call signature for htmlToFigma (params/options) in the current package?”
+
+“Builder JSON minimal schema for core blocks (Text, Box) and mapping guidance.”
+
+Your next steps (checklist)
+
+Create branch: git checkout -b feat/url-to-builder-json.
+
+Install deps: pnpm add puppeteer @builder.io/react @builder.io/sdk @builder.io/html-to-figma.
+
+Add files exactly as in the patch‑diffs.
+
+Create .env.local with timeouts/caps + your LLM key.
+
+Run dev: pnpm dev.
+
+Smoke it: POST /api/convert on https://example.com, poll /api/jobs/{id}, confirm non‑empty blocks.
+
+Add tests under test/… and run pnpm test.
+
+(Optional) If html-to-figma UMD isn’t resolving, pin the version or vendor the bundle per Risks.
+
+Why these choices (brief)
+
+App Router handlers under app/api/**/route.ts match Open‑Lovable’s conventions and dev docs; quicker to land. 
+GitHub
++1
+
+Browser‑injected html‑to‑figma uses the exact path Builder already ships (dist/browser.js)—best shot at fidelity and least glue code. 
+GitHub
+
+202 + polling + Idempotency‑Key prevents serverless timeouts and duplicate work (standard long‑job pattern).
+
+No preview keeps scope tight; Builder JSON is the artifact. (If we ever need preview, <BuilderComponent model="page" content={json} /> is trivial.) 
+GitHub
++1
+
+If anything in your forks differs from the upstream paths above, point me to the fork URLs and I’ll adjust file paths one‑to‑one.

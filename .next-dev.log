@@ -1,0 +1,19 @@
+
+> open-lovable@0.1.0 dev /Users/test/open-lovable
+> next dev --turbopack
+
+ ⚠ Warning: Found multiple lockfiles. Selecting /Users/test/package-lock.json.
+   Consider removing the lockfiles at:
+   * /Users/test/open-lovable/pnpm-lock.yaml
+
+ ⨯ Failed to start server
+Error: listen EADDRINUSE: address already in use :::3000
+    at <unknown> (Error: listen EADDRINUSE: address already in use :::3000)
+    at new Promise (<anonymous>) {
+  code: 'EADDRINUSE',
+  errno: -48,
+  syscall: 'listen',
+  address: '::',
+  port: 3000
+}
+[?25h
