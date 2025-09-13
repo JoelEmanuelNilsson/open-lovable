@@ -142,9 +142,12 @@ async function createEnvFile(projectPath, sandbox, answers) {
   envContent += `# Sandbox Provider\n`;
   envContent += `SANDBOX_PROVIDER=${sandbox}\n\n`;
   
-  // Required keys
-  envContent += `# REQUIRED - Web scraping for cloning websites\n`;
-  envContent += `FIRECRAWL_API_KEY=${answers.firecrawlApiKey || 'your_firecrawl_api_key_here'}\n\n`;
+  // Conversion limits and behavior
+  envContent += `# Conversion limits and behavior\n`;
+  envContent += `CONVERT_NAV_TIMEOUT_MS=10000\n`;
+  envContent += `CONVERT_MAX_LAYERS=4000\n`;
+  envContent += `CONVERT_MAX_JSON_KB=1500\n`;
+  envContent += `USER_AGENT=OpenLovableBot/1.0 (+https://github.com/mendableai/open-lovable)\n\n`;
   
   if (sandbox === 'e2b') {
     envContent += `# REQUIRED - E2B Sandboxes\n`;
@@ -198,9 +201,11 @@ async function createEnvExample(projectPath, sandbox) {
   envContent += `# Sandbox Provider\n`;
   envContent += `SANDBOX_PROVIDER=${sandbox}\n\n`;
   
-  envContent += `# REQUIRED - Web scraping for cloning websites\n`;
-  envContent += `# Get yours at https://firecrawl.dev\n`;
-  envContent += `FIRECRAWL_API_KEY=your_firecrawl_api_key_here\n\n`;
+  envContent += `# Conversion limits and behavior\n`;
+  envContent += `CONVERT_NAV_TIMEOUT_MS=10000\n`;
+  envContent += `CONVERT_MAX_LAYERS=4000\n`;
+  envContent += `CONVERT_MAX_JSON_KB=1500\n`;
+  envContent += `USER_AGENT=OpenLovableBot/1.0 (+https://github.com/mendableai/open-lovable)\n\n`;
   
   if (sandbox === 'e2b') {
     envContent += `# REQUIRED - Sandboxes for code execution\n`;

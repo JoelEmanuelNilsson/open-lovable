@@ -7,7 +7,7 @@ Open‑Lovable (App Router, API shape, env, tests)
 The repo uses Next.js App Router (top‑level app/ present) and runs with standard Next commands (pnpm dev / npm run dev) per README. This confirms Route Handlers live under app/api/**/route.ts. 
 GitHub
 
-Required envs show Firecrawl + LLM providers (we’ll add our own for LLM refinement). See .env.example. 
+Required envs list optional LLM providers (we’ll add our own for LLM refinement). See .env.example. 
 GitHub
 
 Issues reference existing App Router endpoints like app/api/scrape-screenshot/route.ts (useful to mirror conventions, logging, and error handling). 

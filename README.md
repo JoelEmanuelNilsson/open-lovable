@@ -1,6 +1,6 @@
 # Open Lovable
 
-Chat with AI to build React apps instantly. An example app made by the [Firecrawl](https://firecrawl.dev/?ref=open-lovable-github) team. For a complete cloud solution, check out [Lovable.dev](https://lovable.dev/) ❤️.
+Chat with AI to build React apps instantly. An example app made by the Lovable team. ❤️
 
 <img src="https://media1.giphy.com/media/v1.Y2lkPTc5MGI3NjExbmZtaHFleGRsMTNlaWNydGdianI4NGQ4dHhyZjB0d2VkcjRyeXBucCZlcD12MV9pbnRlcm5hbF9naWZfYnlfaWQmY3Q9Zw/ZFVLWMa6dVskQX0qu1/giphy.gif" alt="Open Lovable Demo" width="100%"/>
 
@@ -8,21 +8,21 @@ Chat with AI to build React apps instantly. An example app made by the [Firecraw
 
 1. **Clone & Install**
 ```bash
-git clone https://github.com/firecrawl/open-lovable.git
+git clone https://github.com/mendableai/open-lovable.git
 cd open-lovable
 pnpm install  # or npm install / yarn install
+```
+
+> Node version: Builds are standardized on Node 20. If you use `nvm`:
+```bash
+nvm use 20   # or install then `nvm use 20`
 ```
 
 2. **Add `.env.local`**
 
 ```env
 # =================================================================
-# REQUIRED
-# =================================================================
-FIRECRAWL_API_KEY=your_firecrawl_api_key    # https://firecrawl.dev
-
-# =================================================================
-# AI PROVIDER - Choose your LLM
+# AI PROVIDER (optional) – Choose your LLM
 # =================================================================
 ANTHROPIC_API_KEY=your_anthropic_api_key  # https://console.anthropic.com
 OPENAI_API_KEY=your_openai_api_key        # https://platform.openai.com
@@ -50,6 +50,19 @@ VERCEL_OIDC_TOKEN=auto_generated_by_vercel_env_pull
 # E2B_API_KEY=your_e2b_api_key      # https://e2b.dev
 ```
 
+Conversion knobs (optional):
+
+```env
+# Navigation timeout (ms)
+CONVERT_NAV_TIMEOUT_MS=10000
+# Max captured layers from html-to-figma
+CONVERT_MAX_LAYERS=4000
+# Max output size in KB for Builder JSON
+CONVERT_MAX_JSON_KB=1500
+# HTTP user agent for the headless browser
+USER_AGENT="OpenLovableBot/1.0 (+https://github.com/mendableai/open-lovable)"
+```
+
 3. **Run**
 ```bash
 pnpm dev  # or npm run dev / yarn dev
@@ -63,13 +76,6 @@ Two endpoints are available when the dev server is running:
 
 - POST `/api/convert` with body `{ "url": "https://example.com" }` → `202` and `{ jobId, statusUrl }`.
 - GET `/api/jobs/{jobId}` → `{ status: 'pending' | 'done' | 'error', artifacts? }`.
-
-Environment knobs (optional):
-
-- `CONVERT_NAV_TIMEOUT_MS` (default 10000)
-- `CONVERT_MAX_LAYERS` (default 4000)
-- `CONVERT_MAX_JSON_KB` (default 1500)
-- `USER_AGENT` (default set to OpenLovableBot)
 
 Puppeteer note: if Chromium isn’t downloaded on install, run:
 

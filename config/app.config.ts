@@ -50,8 +50,8 @@ export const appConfig = {
   
   // AI Model Configuration
   ai: {
-    // Default AI model
-    defaultModel: 'moonshotai/kimi-k2-instruct-0905',
+    // Default AI model (MVP: GPT‑5)
+    defaultModel: 'openai/gpt-5',
     
     // Available models
     availableModels: [

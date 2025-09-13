@@ -5,10 +5,9 @@ This project is configured to use E2B sandboxes for code execution.
 ## Setup
 
 1. Get your E2B API key from [https://e2b.dev](https://e2b.dev)
-2. Get your Firecrawl API key from [https://firecrawl.dev](https://firecrawl.dev)
-3. Copy `.env.example` to `.env` and add your API keys
-4. Run `npm install` to install dependencies
-5. Run `npm run dev` to start the development server
+2. Copy `.env.example` to `.env` and add your API keys
+3. Run `npm install` to install dependencies
+4. Run `npm run dev` to start the development server
 
 ## E2B Features
 

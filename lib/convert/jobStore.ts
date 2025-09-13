@@ -5,6 +5,7 @@ export type JobStatus = "pending" | "done" | "error";
 
 export type JobArtifacts = {
   builderJson: any;
+  reactTailwindCode?: string; // contents of src/App.jsx
   screenshotPngBase64?: string;
 };
 
@@ -52,20 +53,23 @@ export async function startJobForUrl(url: string, idemKey: string): Promise<stri
 
       const { builderJson, screenshotPngBase64 } = await convertOnce(url);
 
-      const { refineBuilderJson } = await import("@/lib/convert/llm").catch(() => ({
-        refineBuilderJson: async (_url: string, json: any) => json,
+      const { generateReactTailwindFromBuilder } = await import("@/lib/convert/llm").catch(() => ({
+        generateReactTailwindFromBuilder: async () => null,
       }));
 
-      const refined = await refineBuilderJson(url, builderJson).catch((e: any) => {
-        jobLog("llm refine failed; falling back", e?.message || e);
-        return builderJson;
+      const reactTailwindCode = await generateReactTailwindFromBuilder(builderJson, {
+        url,
+        screenshotPngBase64,
+      }).catch((e: any) => {
+        jobLog("llm codegen failed; continuing without code", e?.message || e);
+        return null;
       });
 
       const done: JobRecord = {
         ...record,
         status: "done",
         updatedAt: Date.now(),
-        artifacts: { builderJson: refined, screenshotPngBase64 },
+        artifacts: { builderJson, reactTailwindCode: reactTailwindCode ?? undefined, screenshotPngBase64 },
       };
       jobs.set(id, done);
       jobLog("done");

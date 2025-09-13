@@ -151,125 +151,13 @@ export default function LivePreviewFrame({
   }, [onScrapeComplete]);
 
   const connect = () => {
-    setIsConnecting(true);
-    // Clear any existing connection
+    // No external livecast connections; render static UI
+    setIsConnecting(false);
     if (wsRef.current) {
       wsRef.current.close();
       wsRef.current = null;
     }
-
-    // Create new WebSocket connection
-    const wsUrl = `wss://api.firecrawl.dev/agent-livecast?userProvidedId=${sessionId}`;
-
-    try {
-      const ws = new WebSocket(wsUrl);
-      wsRef.current = ws;
-
-      ws.addEventListener("open", () => {
-        console.log("Connected - Streaming frames...");
-        setIsConnecting(false);
-        // Clear any pending reconnection attempts
-        if (reconnectTimeoutRef.current) {
-          clearTimeout(reconnectTimeoutRef.current);
-          reconnectTimeoutRef.current = null;
-        }
-      });
-
-      ws.addEventListener("message", (event) => {
-        try {
-          // Try to handle as raw base64 first
-          if (
-            typeof event.data === "string" &&
-            event.data.startsWith("data:image")
-          ) {
-            if (imgRef.current) {
-              imgRef.current.src = event.data;
-              return;
-            }
-          }
-
-          // If not direct image data, try parsing as JSON
-          const data = JSON.parse(event.data);
-
-          if (data.mouseCoordinates) {
-            let { x, y } = data.mouseCoordinates;
-
-            // --- Interrupt Idle State ---
-            if (idleStartTimerRef.current) {
-              clearTimeout(idleStartTimerRef.current);
-              idleStartTimerRef.current = null;
-            }
-            if (isIdle) {
-              setIsIdle(false);
-              // idleMoveTimerRef is cleared by the isIdle effect cleanup
-            }
-            // --- End Interrupt Idle State ---
-
-            if (imgRef.current && containerRef.current) {
-              const rect = containerRef.current.getBoundingClientRect();
-              const imageRect = imgRef.current.getBoundingClientRect();
-
-              // Calculate the scale factor between the original coordinates and our container
-              const scaleX = imageRect.width / 1920;
-              const scaleY =
-                imageRect.height > 2000 ? 0 : imageRect.height / 1080;
-
-              if (x === 0 && y === 0) {
-                x = 1800;
-                y = 100;
-              }
-
-              // Scale the coordinates to match our container size
-              const scaledX = x * scaleX;
-              const scaledY = y * scaleY;
-
-              setTargetPosition({ x: scaledX, y: scaledY });
-
-              if (!initialPositionSetRef.current) {
-                setCursorPosition({ x: scaledX, y: scaledY });
-                initialPositionSetRef.current = true;
-              }
-            }
-          }
-
-          if (imgRef.current && data.frame) {
-            const img = "data:image/jpeg;base64," + data.frame;
-            localStorage.setItem("browserImageData", img);
-            imgRef.current.src = img;
-          }
-        } catch (e) {
-          // Try to use raw data as fallback if JSON parsing fails
-          if (typeof event.data === "string" && imgRef.current) {
-            try {
-              imgRef.current.src = event.data;
-            } catch (imgError) {
-              console.error("Failed to set image source directly:", imgError);
-            }
-          }
-        }
-      });
-
-      ws.addEventListener("close", (event) => {
-        console.log(`Disconnected (Code: ${event.code})`);
-        wsRef.current = null;
-
-        // Attempt to reconnect after a delay for any unexpected closure
-        if (event.code !== 1000) {
-          reconnectTimeoutRef.current = setTimeout(() => {
-            if (sessionId) {
-              connect();
-            }
-          }, 3000); // Wait 3 seconds before reconnecting
-        }
-      });
-
-      ws.addEventListener("error", (error) => {
-        console.error("Connection error - Will attempt to reconnect");
-      });
-    } catch (error) {
-      console.error("Failed to create connection");
-      setIsConnecting(false);
-    }
+    return;
   };
 
   useEffect(() => {
@@ -283,7 +171,7 @@ export default function LivePreviewFrame({
     } else {
       // Clean up any existing connection
       cleanupConnection();
-      console.log("Waiting for session ID...");
+      // Waiting for session ID... (livecast disabled)
 
       return () => {
         cleanupConnection();

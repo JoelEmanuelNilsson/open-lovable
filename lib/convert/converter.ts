@@ -16,13 +16,6 @@ export async function convertOnce(url: string): Promise<{ builderJson: any; scre
   }
 
   const builderJson = layersToBuilder(layers);
-  const bytes = Buffer.byteLength(JSON.stringify(builderJson), "utf8");
-  const kb = Math.ceil(bytes / 1024);
-  if (kb > env.maxJsonKB) {
-    throw new ConvertLimitError(`builder JSON too large: ${kb}KB > ${env.maxJsonKB}KB`);
-  }
-
-  log("convertOnce complete", { ms: Date.now() - t0, layers: layers?.length ?? 0, kb });
+  log("convertOnce complete", { ms: Date.now() - t0, layers: layers?.length ?? 0 });
   return { builderJson, screenshotPngBase64 };
 }
-

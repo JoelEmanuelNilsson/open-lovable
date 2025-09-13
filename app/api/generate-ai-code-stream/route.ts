@@ -838,7 +838,7 @@ WHEN WORKING WITH SCRAPED CONTENT:
 - ALWAYS sanitize all text content before using in code
 - Convert ALL smart quotes to straight quotes
 - Example transformations:
-  - "Firecrawl's API" → "Firecrawl's API" or "Firecrawl\\'s API"
+  - "Acme's API" → "Acme's API" or "Acme\\'s API"
   - 'It's amazing' → "It's amazing" or 'It\\'s amazing'
   - "Best tool ever" → "Best tool ever"
 - When in doubt, use double quotes for strings containing apostrophes
@@ -1239,7 +1239,7 @@ CRITICAL STRING RULES TO PREVENT SYNTAX ERRORS:
 PACKAGE RULES:
 - For INITIAL generation: Use ONLY React, no external packages
 - For EDITS: You may use packages, specify them with <package> tags
-- NEVER install packages like @mendable/firecrawl-js unless explicitly requested
+- NEVER install packages like external scraping SDKs unless explicitly requested
 
 Examples of SYNTAX ERRORS (NEVER DO THIS):
 ❌ className="px-4 py-2 bg-blue-600 hover:bg-blue-7...

@@ -121,7 +121,6 @@ export async function renderAndCapture(url: string): Promise<CaptureResult> {
 async function resolveHtmlToFigmaBundle(): Promise<string> {
   // Try import.meta.resolve to get a file URL for the export.
   try {
-    // @ts-ignore - import.meta.resolve available in Node 20+
     if (typeof import.meta.resolve === "function") {
       // Prefer the export alias if supported by the package.
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
